@@ -1,0 +1,21 @@
+# Java / Gradle
+back/.gradle/
+back/build/
+*.class
+
+# Node / frontend
+front/node_modules/
+front/dist/
+
+# Local state and secrets
+.env
+!.env.example
+storage/
+back/storage/
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store

@@ -1,0 +1,4 @@
+demo:
+  user:
+    login: ${DEMO_USER_LOGIN}
+    password: ${DEMO_USER_PASSWORD}

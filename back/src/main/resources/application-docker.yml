@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/cloud_storage}
+
+cloud:
+  storage:
+    root: ${STORAGE_ROOT:/var/lib/cloud-storage}

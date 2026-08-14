@@ -5,12 +5,13 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import ru.netology.back.dto.ApiDtos.FileResponse;
 import ru.netology.back.entity.StoredFile;
 import ru.netology.back.entity.User;
 import ru.netology.back.exception.ApiException;
@@ -19,6 +20,7 @@ import ru.netology.back.storage.FileStorage;
 
 @Service
 public class FileService {
+    private static final Logger log = LoggerFactory.getLogger(FileService.class);
     private final StoredFileRepository files;
     private final FileStorage storage;
 
@@ -41,9 +43,11 @@ public class FileService {
             stored = true;
             files.saveAndFlush(new StoredFile(user, filename, storageKey, upload.getSize(), upload.getContentType()));
         } catch (IOException ex) {
+            log.error("Не удалось записать файл: пользователь={}, имя={}", user.getId(), filename, ex);
             deleteStoredFileQuietly(user.getId(), storageKey, stored);
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Не удалось сохранить файл");
         } catch (RuntimeException ex) {
+            log.warn("Не удалось сохранить метаданные файла, выполнена компенсация: пользователь={}, имя={}",user.getId(), filename);
             deleteStoredFileQuietly(user.getId(), storageKey, stored);
             throw ex;
         }
@@ -55,6 +59,7 @@ public class FileService {
         try {
             return new DownloadedFile(file, storage.resolve(userId, file.getStorageKey()));
         } catch (IllegalArgumentException ex) {
+            log.error("Файл из метаданных не найден в хранилище: пользователь={}, имя={}", userId, filename, ex);
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Файл недоступен");
         }
     }
@@ -66,6 +71,7 @@ public class FileService {
             files.delete(file);
             storage.delete(userId, file.getStorageKey());
         } catch (IOException ex) {
+            log.error("Не удалось удалить файл из хранилища: пользователь={}, имя={}", userId, filename, ex);
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Не удалось удалить файл");
         }
     }
@@ -81,11 +87,10 @@ public class FileService {
     }
 
     @Transactional(readOnly = true)
-    public List<FileResponse> list(long userId, int limit) {
+    public List<StoredFile> list(long userId, int limit) {
         if (limit < 1 || limit > 1000)
             throw new ApiException(HttpStatus.BAD_REQUEST, "Параметр limit должен быть от 1 до 1000");
-        return files.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, limit)).stream()
-                .map(file -> new FileResponse(file.getFilename(), file.getSize(), file.getUpdatedAt().toEpochMilli())).toList();
+        return files.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, limit));
     }
 
     private StoredFile findOwned(long userId, String filename) {
@@ -106,7 +111,8 @@ public class FileService {
         if (!stored) return;
         try {
             storage.delete(userId, storageKey);
-        } catch (IOException ignored) {
+        } catch (IOException ex) {
+            log.warn("Не удалось удалить файл компенсации: пользователь={}, ключ={}", userId, storageKey, ex);
         }
     }
 

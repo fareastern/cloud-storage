@@ -1,8 +1,11 @@
 package ru.netology.back.controller;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import ru.netology.back.dto.ApiDtos.FileResponse;
 import ru.netology.back.dto.ApiDtos.RenameRequest;
+import ru.netology.back.entity.StoredFile;
 import ru.netology.back.entity.User;
 import ru.netology.back.exception.ApiException;
 import ru.netology.back.service.AuthService;
@@ -20,6 +24,7 @@ import ru.netology.back.service.FileService;
 
 @RestController
 public class FileController {
+    private static final Logger log = LoggerFactory.getLogger(FileController.class);
     private final FileService fileService;
     private final AuthService authService;
 
@@ -42,7 +47,8 @@ public class FileController {
         String contentType = file.metadata().getContentType();
         try {
             if (contentType == null) contentType = Files.probeContentType(file.path());
-        } catch (Exception ignored) {
+        } catch (IOException ex) {
+            log.warn("Не удалось определить тип содержимого файла: имя={}", file.metadata().getFilename(), ex);
         }
         if (contentType == null) contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(contentType))
@@ -64,6 +70,12 @@ public class FileController {
 
     @GetMapping("/list")
     public List<FileResponse> list(@AuthenticationPrincipal Long userId, @RequestParam(defaultValue = "3") int limit) {
-        return fileService.list(userId, limit);
+        return fileService.list(userId, limit).stream()
+                .map(this::toFileResponse)
+                .toList();
+    }
+
+    private FileResponse toFileResponse(StoredFile file) {
+        return new FileResponse(file.getFilename(), file.getSize(), file.getUpdatedAt().toEpochMilli());
     }
 }

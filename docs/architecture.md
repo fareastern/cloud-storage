@@ -22,13 +22,13 @@ flowchart LR
 
 ## Слои BACK
 
-- `controller` - HTTP-слой. `AuthController` реализует вход и выход, а `FileController` принимает параметры и multipart-данные, делегирует операции сервисам и формирует HTTP-ответ скачивания с `Content-Disposition`.
+- `controller` - HTTP-слой. `AuthController` реализует вход и выход, а `FileController` принимает параметры и multipart-данные, делегирует операции сервисам, преобразует доменные `StoredFile` в HTTP DTO `FileResponse` и формирует HTTP-ответ скачивания с `Content-Disposition`.
 - `security` - `AuthTokenFilter` извлекает заголовок `auth-token`, принимает токен в исходной форме или с префиксом `Bearer `, проверяет сессию и помещает идентификатор пользователя в `SecurityContext`. `SecurityConfig` задаёт stateless security, отключает CSRF для token API и определяет CORS.
 - `service` - бизнес логика приложения: `AuthService` реализует проверку пароля, создание и отзыв токена. `FileService` реализует правила владения файлами, уникальность имени пользователя, валидацию имени, ограничение `limit` и взаимодействие БД с файловым хранилищем.
 - `repository` - `UserRepository`, `AuthTokenRepository` и `StoredFileRepository` - это Spring Data JPA-интерфейсы. Они содержат только операции persistence (работа с базой данных).
 - `storage` - `FileStorage` - интерфейс хранения бинарных данных с операциями `store`, `resolve` и `delete`. `LocalFileStorage` - реализация на локальной файловой системе: создаёт каталоги пользователя, записывает поток, возвращает путь и удаляет файл.
 - `dto` - `ApiDtos` содержит request/response-модели HTTP API: `LoginRequest`, `LoginResponse`, `RenameRequest`, `FileResponse`, `ErrorResponse` и `LoginErrorResponse`.
-- `exception` - `ApiException` - HTTP-статус и сообщение. `InvalidCredentialsException` - ошибки учётных данных. `ApiExceptionHandler` - формирует JSON-ответы, а `AuthTokenFilter` - формирует ответ `401`, поскольку ошибки аутентификации возникают до MVC-контроллеров.
+- `exception` - `ApiException` - HTTP-статус и сообщение. `InvalidCredentialsException` - ошибки учётных данных. `ApiExceptionHandler` - формирует JSON-ответы и записывает непредвиденные исключения со стеком вызовов в журнал, а `AuthTokenFilter` - формирует ответ `401`, поскольку ошибки аутентификации возникают до MVC-контроллеров.
 
 ## Аутентификация
 
